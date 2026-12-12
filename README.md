@@ -72,7 +72,7 @@ isolation by threads.
 
 The workers are made of what node:test has: node:test runs them as ordinary test processes (`--test-isolation=process`),
 each its first test file, then the next ones of a queue the bin serves by a socket, each in a suite of its own once the
-previous one ended. So the reporters, the summary and the merge of the coverage stay node's.
+previous one ended. So the reporters and the summary stay node's.
 
 On a suite of 312 test files and about 15,000 tests of a large code, the run took 66s by esmocha, 99s by a process per
 test file, and 65s by `workers: 8`.
@@ -87,7 +87,9 @@ Two problems of coverage, which expect-node solves apart:
   the coverage of the code Vite transformed has offsets of its own, not the ones of the sources. node:test measures the
   test files, their subprocesses and their worker threads with `NODE_V8_COVERAGE` and merges them, and node runs
   TypeScript by stripping its types in place, the offsets of the sources kept. This is why expect-node runs on
-  node:test.
+  node:test. Its merge of the coverage of the processes drops a block run by none within a block another one reports
+  (a branch never run counted as covered, by the order it reads them): the bin merges them itself, by the trees of
+  their blocks (the merge of c8), into the one node:test reads.
 - **The coverage of a module mocked.** The module mocks of node:test (`mock.module`), and quibble, run off-thread module
   hooks: the thread of the hooks compiles the module mocked and records a coverage of zero under its URL, which node
   merges over the one of the tests by URL alone (nodejs/node#65946). A module covered at 92% by its tests was reported at
@@ -124,8 +126,8 @@ The names Jest and Vitest share, so that a migration renames the imports and `vi
     of the project imported before is imported again while a module is mocked so, like quibble of esmocha does, so the
     module under test sees the mock even when the test file imported it first (the packages, `node_modules`, are not
     imported again); but a module imported again is a second instance of it, with a state and classes of its own
-    (`instanceof` tells them apart). node:test reports the coverage of each instance apart, a function one of them did
-    not run not covered: the bin merges them by file, before the reporters and the minimums. The mocks are in-thread
+    (`instanceof` tells them apart). The bin merges the coverage of the instances as the module's, a block covered by
+    any of them. The mocks are in-thread
     hooks (`module.registerHooks`): the module mocks of node run off-thread hooks, whose thread records a coverage of
     zero for the module mocked, which node merges over the one of the tests (nodejs/node#65946).
   - `stubEnv(name, value)` (undefined deletes it), `stubGlobal(name, value)`: given back after each test
