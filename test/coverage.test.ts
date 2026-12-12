@@ -1,6 +1,9 @@
 import { EventEmitter } from 'node:events';
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
-import { mergeCoverageOf } from '../src/coverage.ts';
+import { asModulesThemselves, mergeCoverageOf } from '../src/coverage.ts';
 import { describe, expect, it } from '../src/index.ts';
 
 type Entry = { line: number; count: number };
@@ -112,5 +115,38 @@ describe('the coverage merged by file', () => {
     expect(summary.totals).toMatchObject({ coveredLinePercent: 100, coveredBranchPercent: 100, coveredFunctionPercent: 0 });
     expect(diagnostics).toEqual(['Error: 0.00% function coverage does not meet threshold of 50%.']);
     expect(failed).toBe(true);
+  });
+});
+
+describe('the coverage of V8 of the modules imported again', () => {
+  it('gives them the URL of the module itself, their source maps too, each file once', async () => {
+    const folder = await mkdtemp(join(tmpdir(), 'expect-node-v8-'));
+    const again = {
+      result: [
+        { url: 'file:///lib.ts?exnode=2', functions: [] },
+        { url: 'file:///lib.ts?a=1&exnode=3', functions: [] },
+        { url: 'file:///lib.ts?exnode=4&a=1', functions: [] },
+        { url: 'node:fs', functions: [] },
+      ],
+      'source-map-cache': { 'file:///lib.js?exnode=2': { url: 'lib.js.map' } },
+    };
+    await writeFile(join(folder, 'again.json'), JSON.stringify(again));
+    await writeFile(join(folder, 'itself.json'), JSON.stringify({ result: [{ url: 'file:///lib.ts', functions: [] }] }));
+    const read = new Set<string>();
+    asModulesThemselves(folder, read);
+    expect(JSON.parse(await readFile(join(folder, 'again.json'), 'utf8'))).toEqual({
+      result: [
+        { url: 'file:///lib.ts', functions: [] },
+        { url: 'file:///lib.ts?a=1', functions: [] },
+        { url: 'file:///lib.ts?a=1', functions: [] },
+        { url: 'node:fs', functions: [] },
+      ],
+      'source-map-cache': { 'file:///lib.js': { url: 'lib.js.map' } },
+    });
+    // A file read before is not read again.
+    await writeFile(join(folder, 'again.json'), JSON.stringify(again));
+    asModulesThemselves(folder, read);
+    expect(JSON.parse(await readFile(join(folder, 'again.json'), 'utf8'))).toEqual(again);
+    expect([...read].sort()).toEqual(['again.json', 'itself.json']);
   });
 });

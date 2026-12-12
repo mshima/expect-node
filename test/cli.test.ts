@@ -109,6 +109,10 @@ describe('the expect-node bin', () => {
     expect(await runIn('reimport', '--config', 'reimport.config.ts')).toMatchObject({ code: 0 });
     // The reimport of a mock alone.
     expect(await runIn('reimport', '--config', 'by-mock.config.ts')).toMatchObject({ code: 0 });
+    // The blocks of a module of V8 by its instances, a block run by any covered.
+    const branches = await runIn('reimport', '--config', 'branches.config.ts', '--coverage');
+    expect(branches.code).toBe(0);
+    expect(branches.stdout).toMatch(/load\.ts +\| 100\.00 \| +100\.00 \| +100\.00/);
   });
 
   it('fails a test or a suite declared only by --forbid-only or forbidOnly, at its site', async () => {

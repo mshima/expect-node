@@ -1,9 +1,15 @@
 /**
- * The coverage of a run, merged by file. node:test reports a file per module instance: a module imported again (by
- * `reimport`, see mocks.ts) is a second instance of it, and a function one of them did not run counted as not covered.
- * The bin merges them into one file before the reporters read the coverage, and checks the minimums on it (node:test
- * would check them on the instances).
+ * The coverage of a run, merged by file. A module imported again (by `reimport`, see mocks.ts) is a second instance of
+ * it, of a URL of its own (`?exnode=<generation>`): the coverage of V8 of each test process gets the URL of the module
+ * itself once the process ends, before node:test reads it, which merges the instances by their blocks as it merges the
+ * processes (a block covered by any, a block uncovered by all uncovered): the blocks of V8 differ by instance, the ones
+ * run as many times as the block around them left out. node:test reports a file per URL still: the bin merges them
+ * into one file before the reporters read the coverage, and checks the minimums on it (node:test would check them on
+ * the files).
  */
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 type Count = { line: number; count: number };
 type FileCoverage = {
   path: string;
@@ -102,9 +108,32 @@ export const unmetMinimums = (summary: Summary, minimums: Minimums) =>
       : [`Error: ${actual.toFixed(2)}% ${kind.toLowerCase()} coverage does not meet threshold of ${minimum}%.`];
   });
 
+/** The URL of a module imported again (`?exnode=<generation>`, see mocks.ts) as the one of the module itself. */
+const itself = (url: string) => url.replace(/([?&])exnode=\d+(&|$)/, (_, before: string, after: string) => (after ? before : ''));
+
+/**
+ * The coverage files of V8 in a folder, the ones not read before (`read`, the names of the ones read): the modules
+ * imported again of them as the modules themselves, their scripts and their source maps.
+ */
+export const asModulesThemselves = (folder: string, read: Set<string>): void => {
+  for (const name of readdirSync(folder)) {
+    if (read.has(name)) continue;
+    read.add(name);
+    const file = join(folder, name);
+    const text = readFileSync(file, 'utf8');
+    if (!text.includes('exnode=')) continue;
+    const coverage = JSON.parse(text) as { result: { url: string }[]; 'source-map-cache'?: Record<string, unknown> };
+    for (const script of coverage.result) script.url = itself(script.url);
+    const maps = coverage['source-map-cache'];
+    if (maps) coverage['source-map-cache'] = Object.fromEntries(Object.entries(maps).map(([url, map]) => [itself(url), map]));
+    writeFileSync(file, JSON.stringify(coverage));
+  }
+};
+
 /** The events of a run of node:test the bin reads: the coverage, and the diagnostic it tells an unmet minimum by. */
 type Run = {
-  on: (event: 'test:coverage', listener: (data: { summary: Summary }) => void) => unknown;
+  on: ((event: 'test:coverage', listener: (data: { summary: Summary }) => void) => unknown) &
+    ((event: 'test:complete', listener: (data: { nesting: number }) => void) => unknown);
   diagnostic: (nesting: number, loc: undefined, message: string, level: string) => void;
 };
 
@@ -113,6 +142,12 @@ type Run = {
  * and its minimums checked on it: an unmet one told as node:test does, and failing the run.
  */
 export const mergeCoverageOf = (run: Run, minimums: Minimums): void => {
+  // The coverage of V8 of each test process once it ends (the folder of node:test, by NODE_V8_COVERAGE of the run).
+  const read = new Set<string>();
+  run.on('test:complete', ({ nesting }) => {
+    const folder = process.env.NODE_V8_COVERAGE;
+    if (nesting === 0 && folder) asModulesThemselves(folder, read);
+  });
   run.on('test:coverage', ({ summary }) => {
     mergeCoverage(summary);
     for (const message of unmetMinimums(summary, minimums)) {
