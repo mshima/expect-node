@@ -89,8 +89,11 @@ for (const input of Object.keys(metafile.inputs)) {
   const match = /^(.*node_modules\/(?:@[^/]+\/)?[^/]+)\//.exec(input);
   if (!match || packages.has(match[1])) continue;
   const { name, version, license } = JSON.parse(readFileSync(join(match[1], 'package.json'), 'utf8')) as Record<string, string>;
-  const file = readdirSync(match[1]).find(entry => /^licen[cs]e/i.test(entry));
-  const text = file ? readFileSync(join(match[1], file), 'utf8').trim() : license;
+  // Every license and notice of a package (@bcoe/v8-coverage has two), its license field of none.
+  const files = readdirSync(match[1])
+    .filter(entry => /^(licen[cs]e|notice|copying)/i.test(entry))
+    .sort();
+  const text = files.length > 0 ? files.map(file => readFileSync(join(match[1], file), 'utf8').trim()).join('\n\n') : license;
   packages.set(match[1], `## ${name}@${version}\n\n${text}\n`);
 }
 writeFileSync(
