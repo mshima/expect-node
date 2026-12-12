@@ -236,7 +236,11 @@ stream.on('test:fail', () => {
   process.exitCode = 1;
 });
 // The coverage merged by file before the reporters read it, its minimums checked on it (see coverage.ts).
-mergeCoverageOf(stream as unknown as Parameters<typeof mergeCoverageOf>[0], coverage);
+mergeCoverageOf(
+  stream as unknown as Parameters<typeof mergeCoverageOf>[0],
+  coverage,
+  Boolean(values.coverage || values['experimental-test-coverage']),
+);
 if (workersPool) stream.once('close', workersPool.close);
 if (writeDurations) recordDurations(stream, durations, workersPool !== undefined);
 nameTestFiles(stream, workersPool?.filesOf);

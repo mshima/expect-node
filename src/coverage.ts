@@ -1,14 +1,18 @@
 /**
- * The coverage of a run, merged by file. A module imported again (by `reimport`, see mocks.ts) is a second instance of
- * it, of a URL of its own (`?exnode=<generation>`): the coverage of V8 of each test process gets the URL of the module
- * itself once the process ends, before node:test reads it, which merges the instances by their blocks as it merges the
- * processes (a block covered by any, a block uncovered by all uncovered): the blocks of V8 differ by instance, the ones
- * run as many times as the block around them left out. node:test reports a file per URL still: the bin merges them
- * into one file before the reporters read the coverage, and checks the minimums on it (node:test would check them on
- * the files).
+ * The coverage of a run. node:test merges the coverage files of V8 of its test processes by the URL of each script, but
+ * its merge of the blocks of a function drops a block uncovered by all of them, within a block the others report (a
+ * branch never run counted as covered, by the order it reads the files). The bin merges them itself instead as each
+ * test process ends, by the trees of their blocks (the merge of c8, @bcoe/v8-coverage), into one file node:test reads
+ * alone: a block covered by any process, uncovered by all uncovered. A module imported again (by `reimport`, see
+ * mocks.ts), a second instance of it of a URL of its own (`?exnode=<generation>`), is merged as the module itself.
+ * node:test reports a file per URL still: the bin merges them by file before the reporters read the coverage, and
+ * checks the minimums on it (node:test would check them on the files).
  */
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { mergeProcessCovs } from '@bcoe/v8-coverage';
 
 type Count = { line: number; count: number };
 type FileCoverage = {
@@ -111,23 +115,76 @@ export const unmetMinimums = (summary: Summary, minimums: Minimums) =>
 /** The URL of a module imported again (`?exnode=<generation>`, see mocks.ts) as the one of the module itself. */
 const itself = (url: string) => url.replace(/([?&])exnode=\d+(&|$)/, (_, before: string, after: string) => (after ? before : ''));
 
-/**
- * The coverage files of V8 in a folder, the ones not read before (`read`, the names of the ones read): the modules
- * imported again of them as the modules themselves, their scripts and their source maps.
- */
-export const asModulesThemselves = (folder: string, read: Set<string>): void => {
-  for (const name of readdirSync(folder)) {
-    if (read.has(name)) continue;
-    read.add(name);
-    const file = join(folder, name);
-    const text = readFileSync(file, 'utf8');
-    if (!text.includes('exnode=')) continue;
-    const coverage = JSON.parse(text) as { result: { url: string }[]; 'source-map-cache'?: Record<string, unknown> };
-    for (const script of coverage.result) script.url = itself(script.url);
-    const maps = coverage['source-map-cache'];
-    if (maps) coverage['source-map-cache'] = Object.fromEntries(Object.entries(maps).map(([url, map]) => [itself(url), map]));
-    writeFileSync(file, JSON.stringify(coverage));
+type Range = { startOffset: number; endOffset: number; count: number };
+type ScriptCoverage = { url: string; functions: { ranges: Range[] }[] };
+type SourceMaps = Record<string, { data?: { sources?: string[] } }>;
+type V8Coverage = { result: ScriptCoverage[]; 'source-map-cache'?: SourceMaps };
+
+/** A coverage file of V8 written whole, or none: a process ending (another worker) may be writing it still. */
+const parse = (text: string) => {
+  try {
+    return JSON.parse(text) as V8Coverage;
+  } catch {
+    return undefined;
   }
+};
+
+/**
+ * A script of a module imported again as the module itself: its URL, and the end of its code, which node ends by its
+ * URL when it strips the types of TypeScript (`//# sourceURL=<URL>`), past the end of the file.
+ */
+const asItself = (script: ScriptCoverage): ScriptCoverage => {
+  const url = itself(script.url);
+  const longer = script.url.length - url.length;
+  if (longer === 0) return script;
+  const end = Math.max(...script.functions.flatMap(({ ranges }) => ranges.map(({ endOffset }) => endOffset)));
+  let length = Infinity;
+  try {
+    length = readFileSync(fileURLToPath(url), 'utf8').length;
+  } catch {
+    // A module of no file left: its end as it is.
+  }
+  if (end > length) {
+    for (const { ranges } of script.functions) for (const range of ranges) if (range.endOffset === end) range.endOffset -= longer;
+  }
+  return { ...script, url };
+};
+
+/** The coverage files of V8 node:test reads (`coverage-<pid>-<time>-<sequence>.json`), and the one merged of them. */
+const COVERAGE_FILE = /^coverage-\d+-\d{13}-\d+\.json$/;
+const MERGED = 'coverage-0-0000000000000-0.json';
+
+/**
+ * The merge of the coverage files of V8 of the test processes in a folder: each time, the ones written whole since (a
+ * file written partly read the next time, once its process ended) merged into one, their files removed.
+ */
+export const v8Merger = (folder: string) => {
+  let merged: V8Coverage | undefined;
+  const maps: SourceMaps = {};
+  return (): void => {
+    const files: string[] = [];
+    const coverages: V8Coverage[] = [];
+    for (const name of readdirSync(folder)) {
+      if (!COVERAGE_FILE.test(name) || name === MERGED) continue;
+      const file = join(folder, name);
+      const coverage = parse(readFileSync(file, 'utf8'));
+      if (!coverage) continue;
+      files.push(file);
+      coverages.push(coverage);
+      for (const [url, map] of Object.entries(coverage['source-map-cache'] ?? {})) {
+        if (map.data?.sources) map.data.sources = map.data.sources.map(itself);
+        maps[itself(url)] = map;
+      }
+    }
+    if (coverages.length === 0) return;
+    merged = mergeProcessCovs([
+      ...(merged ? [merged] : []),
+      ...coverages.map(({ result }) => ({ result: result.map(asItself) })),
+    ]) as V8Coverage;
+    const sourceMaps = Object.keys(maps).length > 0 ? { 'source-map-cache': maps } : {};
+    writeFileSync(join(folder, MERGED), JSON.stringify({ ...merged, ...sourceMaps }));
+    for (const file of files) rmSync(file);
+  };
 };
 
 /** The events of a run of node:test the bin reads: the coverage, and the diagnostic it tells an unmet minimum by. */
@@ -141,14 +198,25 @@ type Run = {
  * The coverage of a run merged by file before its reporters read it (node:test gives them the very summary it emits),
  * and its minimums checked on it: an unmet one told as node:test does, and failing the run.
  */
-export const mergeCoverageOf = (run: Run, minimums: Minimums): void => {
-  // The coverage of V8 of each test process once it ends (the folder of node:test, by NODE_V8_COVERAGE of the run).
-  const read = new Set<string>();
+export const mergeCoverageOf = (run: Run, minimums: Minimums, coverage = false): void => {
+  // The coverage files of V8 of the test processes merged as each ends (a test file, or one of a worker or of a test
+  // process telling it), in the folder of node:test (NODE_V8_COVERAGE of its run): the last one before node:test reads
+  // them. A failure leaves them to node:test, never failing the run.
+  let merge: (() => void) | undefined;
   run.on('test:complete', ({ nesting }) => {
     const folder = process.env.NODE_V8_COVERAGE;
-    if (nesting === 0 && folder) asModulesThemselves(folder, read);
+    if (!coverage || nesting !== 0 || !folder) return;
+    try {
+      merge ??= v8Merger(folder);
+      merge();
+    } catch (error) {
+      coverage = false;
+      process.emitWarning(`The coverage of the test processes is merged by node:test: ${String(error)}`);
+    }
   });
   run.on('test:coverage', ({ summary }) => {
+    // A run of watch again, its coverage of its own.
+    merge = undefined;
     mergeCoverage(summary);
     for (const message of unmetMinimums(summary, minimums)) {
       run.diagnostic(0, undefined, message, 'error');

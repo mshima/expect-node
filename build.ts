@@ -1,8 +1,8 @@
 /**
- * The build of expect-node: its modules and the ones of expect, jest-mock and pretty-format bundled in dist, with no
- * dependencies to install (the types of Jest, a few megabytes, among them); each module of src a module of dist by its
- * name (loaded by its path, see ownModule of caller.ts), the modules shared by them in chunks next to them. The
- * declarations of the exports bundled too, and the licenses of the packages bundled.
+ * The build of expect-node: its modules and the ones of expect, jest-mock, pretty-format and @bcoe/v8-coverage bundled
+ * in dist, with no dependencies to install (the types of Jest, a few megabytes, among them); each module of src a
+ * module of dist by its name (loaded by its path, see ownModule of caller.ts), the modules shared by them in chunks
+ * next to them. The declarations of the exports bundled too, and the licenses of the packages bundled.
  */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -19,7 +19,7 @@ rmSync(DIST, { recursive: true, force: true });
 
 const { metafile } = await build({
   entryPoints: readdirSync('src')
-    .filter(file => file.endsWith('.ts'))
+    .filter(file => file.endsWith('.ts') && !file.endsWith('.d.ts'))
     .map(file => join('src', file)),
   outdir: DIST,
   bundle: true,
