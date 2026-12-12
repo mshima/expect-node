@@ -109,6 +109,15 @@ describe('the expect-node bin', () => {
     expect(await runIn('reimport', '--config', 'reimport.config.ts')).toMatchObject({ code: 0 });
     // The reimport of a mock alone.
     expect(await runIn('reimport', '--config', 'by-mock.config.ts')).toMatchObject({ code: 0 });
+    // The blocks of a module of V8 merged by its instances and its processes, by workers or not: a block run by any
+    // covered, the branch run by none (a value thrown not an error) uncovered; the function of the module once.
+    for (const workers of ['0', '2']) {
+      const branches = await runIn('reimport', '--config', 'branches.config.ts', '--coverage', '--workers', workers, '--reporter', 'lcov');
+      expect(branches.code).toBe(0);
+      expect(branches.stdout).toMatch(/FN:7,load\nFNDA:\d+,load\nFNF:1\nFNH:1\n/);
+      expect(branches.stdout).toMatch(/BRDA:11,\d+,0,1\nBRDA:12,\d+,0,0\n/);
+      expect(branches.stdout).toContain('BRF:5\nBRH:4\n');
+    }
   });
 
   it('fails a test or a suite declared only by --forbid-only or forbidOnly, at its site', async () => {

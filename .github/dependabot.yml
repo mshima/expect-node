@@ -28,7 +28,7 @@ updates:
         update-types: ['version-update:semver-minor', 'version-update:semver-patch']
     groups:
       bundled:
-        patterns: ['@jest/expect-utils', 'expect', 'jest-diff', 'jest-matcher-utils', 'jest-mock', 'pretty-format']
+        patterns: ['@bcoe/v8-coverage', '@jest/expect-utils', 'expect', 'jest-diff', 'jest-matcher-utils', 'jest-mock', 'pretty-format']
   # The major updates only: the tags of the majors take the minor and patch ones.
   - package-ecosystem: github-actions
     directory: /
