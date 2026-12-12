@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.6.1](https://github.com/mshima/expect-node/compare/expect-node-v0.6.0...expect-node-v0.6.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **deps:** update the dependencies, typescript kept at 6 ([#48](https://github.com/mshima/expect-node/issues/48)) ([e4b18fd](https://github.com/mshima/expect-node/commit/e4b18fd8380bd5ba7082030ab3a3dfe8c0b791ad))
+* the coverage of V8 merged as node:test counts it, of the bin's process too ([#47](https://github.com/mshima/expect-node/issues/47)) ([0e01088](https://github.com/mshima/expect-node/commit/0e01088dd557310a8ed15f1703a222b303acf53b))
+* the coverage of V8 of the test processes merged by the bin, by the trees of their blocks ([#45](https://github.com/mshima/expect-node/issues/45)) ([7227124](https://github.com/mshima/expect-node/commit/72271244dc9a7003ae3ac43c979e085ffe8f65b9))
+
 ## [0.6.0](https://github.com/mshima/expect-node/compare/expect-node-v0.5.0...expect-node-v0.6.0) (2026-11-08)
 
 
