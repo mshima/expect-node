@@ -23,8 +23,10 @@ export type Config = {
    */
   mochaHooks?: string[];
   /**
-   * The timeout of each test and hook but their own, in milliseconds: given to them by expect-node (node:test, on node
-   * 22, would time out a whole test file with it).
+   * The timeout of each test and hook but their own, in milliseconds, 0 for none: given to them by expect-node
+   * (node:test, on node 22, would time out a whole test file with it). By default the one of the `compatibility`:
+   * 5000 of `vitest` (10000 of a hook) and of `jest`, 2000 of `mocha`; `Infinity`, none, of `node`, the one without a
+   * `compatibility`, as node:test.
    */
   timeout?: number;
   /** The test files run at once: true for as many as node:test chooses; with `workers`, the workers instead. */
