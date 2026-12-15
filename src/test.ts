@@ -3,7 +3,7 @@ import * as nodeTest from 'node:test';
 import { format } from 'node:util';
 
 import { callAt, callerSite, type Site } from './caller.ts';
-import { checkTimeout, COMPATIBILITY, DEFAULT_TIMEOUT, type Format } from './compatibility.ts';
+import { checkTimeout, COMPATIBILITY, type Format, ownTimeout, TIMEOUTS } from './compatibility.ts';
 import { ENV } from './env.ts';
 import { MOCHA, type MochaThis, mochaThis, timed } from './mocha.ts';
 import { setSnapshotTest, snapshotErrors, snapshotFileOf } from './snapshots.ts';
@@ -118,7 +118,7 @@ const withContext =
         context.skip();
       }
       await (MOCHA
-        ? timed(timeoutOf(of) ?? DEFAULT_TIMEOUT, async timeout => {
+        ? timed(timeoutOf(of) ?? TIMEOUTS.test, async timeout => {
             await callTest(fn, mochaThis(context.skip, timeout), context);
           })
         : callTest(fn, undefined, context));
@@ -193,7 +193,11 @@ export const describe = declaring('suite', (title, { timeout, ...options }, fn) 
       (() => {
         // Declared at once: the tests declared in it are of this suite.
         const parent = suite;
-        suite = { titles: [...parent.titles, title], parent, ...(timeout === undefined || COMPATIBILITY === 'node' ? {} : { timeout }) };
+        suite = {
+          titles: [...parent.titles, title],
+          parent,
+          ...(timeout === undefined || COMPATIBILITY === 'node' ? {} : { timeout: ownTimeout(timeout) }),
+        };
         const of = suite;
         try {
           void fn.call(
@@ -201,7 +205,7 @@ export const describe = declaring('suite', (title, { timeout, ...options }, fn) 
               () => (of.skipped = true),
               ms => {
                 if (ms !== undefined) of.timeout = ms;
-                return timeoutOf(of) ?? DEFAULT_TIMEOUT;
+                return timeoutOf(of) ?? TIMEOUTS.test;
               },
             )!,
             {} as Done,
@@ -222,7 +226,7 @@ export const it = declaring('test', (title, options, fn) => {
   const testPath = running.file ?? site.file;
   if (options.skip) snapshotFileOf(testPath).skipped.push(titles);
   // A test of mocha within its own timeout (see timed of mocha.ts); else its own, of its suite or of the configuration.
-  const timeout = MOCHA ? Infinity : (options.timeout ?? timeoutOf(suite) ?? DEFAULT_TIMEOUT);
+  const timeout = MOCHA ? Infinity : (ownTimeout(options.timeout) ?? timeoutOf(suite) ?? TIMEOUTS.test);
   return callAt(site, nodeTest.it, [
     title,
     timeout === undefined ? options : { ...options, timeout },
@@ -250,7 +254,7 @@ const hook =
   (register: typeof nodeTest.before, skip: (of: Suite) => void = () => undefined) =>
   (site: Site, fn: Hook, given?: HookTimeout): void => {
     if (given !== undefined) checkTimeout('hook', typeof given === 'number' ? 'number after' : 'options after');
-    const timeout = (typeof given === 'number' ? given : given?.timeout) ?? DEFAULT_TIMEOUT;
+    const timeout = ownTimeout(typeof given === 'number' ? given : given?.timeout) ?? TIMEOUTS.hook;
     // A hook of mocha within its own timeout (see timed of mocha.ts); else its own or of the configuration.
     const options = MOCHA ? { timeout: Infinity } : { ...(timeout === undefined ? {} : { timeout }) };
     const of = suite;
@@ -272,7 +276,7 @@ const hook =
     const declare = () =>
       callAt(site, register, [
         // A hook of mocha within its own timeout, the one of its suite else of the configuration (see timed of mocha.ts).
-        MOCHA ? () => timed(timeoutOf(of) ?? DEFAULT_TIMEOUT, timeout => call(mochaThis(skipped, timeout))) : () => call(undefined),
+        MOCHA ? () => timed(timeoutOf(of) ?? TIMEOUTS.hook, timeout => call(mochaThis(skipped, timeout))) : () => call(undefined),
         options,
       ]);
     if (!rootHooks.open && suite.parent === undefined) rootHooks.deferred.push(declare);

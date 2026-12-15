@@ -12,6 +12,8 @@ it('takes the timeouts of Vitest, not the ones of hooks of node:test', { timeout
 
 it('takes a timeout after the function', () => undefined, 1000);
 
+it('has no timeout by 0', () => sleep(20), 0);
+
 // The timeout of each test: each runs within it, but the one longer than it.
 describe('a suite of Vitest', () => {
   it('runs within the timeout of its suite', async () => {

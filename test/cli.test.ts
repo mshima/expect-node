@@ -74,7 +74,7 @@ describe('the expect-node bin', () => {
     // Vitest: the timeout of a suite the one of each of its tests, the one longer than it cancelled.
     const vitest = await runIn('compatibility', '--config', 'vitest.config.ts');
     expect(vitest.code).toBe(1);
-    expect(vitest.stdout).toMatch(/ℹ pass 4\nℹ fail 0\nℹ cancelled 1\n/);
+    expect(vitest.stdout).toMatch(/ℹ pass 5\nℹ fail 0\nℹ cancelled 1\n/);
     expect(await runIn('compatibility', '--config', 'jest.config.ts')).toMatchObject({ code: 0 });
   });
 
@@ -416,6 +416,8 @@ describe('the expect-node bin', () => {
     expect((await run('--test-shard', '2/2')).stdout).toContain('has the environment of the setup');
     // The timeout of each test over the one of the configuration (100ms, a test of 150ms).
     expect(await runIn('timeouts', '--test-timeout', '1000')).toMatchObject({ code: 0, stdout: expect.stringContaining('ℹ pass 4\n') });
+    // None by 0.
+    expect(await runIn('timeouts', '--test-timeout', '0')).toMatchObject({ code: 0, stdout: expect.stringContaining('ℹ pass 4\n') });
     // The coverage and its minimums over the ones of the configuration.
     const coverage = await run(
       '--experimental-test-coverage',

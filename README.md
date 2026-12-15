@@ -245,10 +245,22 @@ the one it is of, never ignored; so do options after the function of a test or a
 | `jest`           | a number after the function               | none                                                  | a number after the function      |
 | `mocha`          | `this.timeout(ms)`                        | `this.timeout(ms)`: of each of its tests and hooks    | `this.timeout(ms)`               |
 
-The `timeout` of the configuration is the one of each test and hook but their own, which expect-node gives them:
-node:test, on node 22, would time out a whole test file with it. With `mocha`, `this.timeout(ms)` in a test or a hook
-running is its timeout from then, `0` for none, like mocha: the timeouts are expect-node's, from the `timeout` of the
-configuration, node:test not taking one for a test running.
+Without a timeout of their own nor of the configuration, the tests and the hooks have the one of the compatibility by
+default. Without a `compatibility`, or with `node`, it is `Infinity`, as of node:test: a test that hangs is not ended,
+set a `timeout` to end it.
+
+| `compatibility`  | A test     | A hook     |
+| ---------------- | ---------- | ---------- |
+| `node` (default) | `Infinity` | `Infinity` |
+| `vitest`         | 5000ms     | 10000ms    |
+| `jest`           | 5000ms     | 5000ms     |
+| `mocha`          | 2000ms     | 2000ms     |
+
+The `timeout` of the configuration, or `--test-timeout`, is the one of each test and hook but their own, `0` or
+`Infinity` for none, which expect-node gives them: node:test, on node 22, would time out a whole test file with it. A
+test timed out fails, but what it left open (a timer, a server) keeps its process running: `--test-force-exit` ends it.
+With `mocha`, `this.timeout(ms)` in a test or a hook running is its timeout from then, `0` for none, like mocha: the
+timeouts are expect-node's, from the `timeout` of the configuration, node:test not taking one for a test running.
 
 ### From mocha or esmocha
 
