@@ -150,11 +150,11 @@ configuration, the titles joined by spaces and the hint after `:`. The files of 
 the other names, are read as they are; by `snapshotMigration` in the configuration, `changed` (the default) writes a
 file in the format of expect-node, its header `// expect-node Snapshot v1` and the names of the configuration, once it
 changes, keeping it as it is else; `all` writes every file so at once, by a run with `--update-snapshot`, the other runs
-as `changed`; `keep` keeps the names of the snapshots and the header of their file, which Jest or Vitest still read,
-the new ones by the names of the configuration. The inline snapshots are written in the test file where the stack
-of the call tells, the argument of the matcher replaced by a template literal, or added: a template of several lines indented as it is, or
-not; a new one formatted as Prettier does it in Jest, its lines a level below the start of its call. Without a parser or
-Prettier: node strips the types of TypeScript keeping the positions of the source.
+as `changed`; `keep` keeps the names of the snapshots and the header of their file, which Jest or Vitest still read, the
+new ones by the names of the configuration. The inline snapshots are written in the test file where the stack of the
+call tells, the argument of the matcher replaced by a template literal, or added: a template of several lines indented
+as it is, or not; a new one formatted as Prettier does it in Jest, its lines a level below the start of its call.
+Without a parser or Prettier: node strips the types of TypeScript keeping the positions of the source.
 
 ## The bin
 
