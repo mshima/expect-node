@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.7.0](https://github.com/mshima/expect-node/compare/expect-node-v0.6.1...expect-node-v0.7.0) (2026-12-15)
+
+
+### ⚠ BREAKING CHANGES
+
+* the default timeouts of Vitest, Jest and Mocha by the compatibility ([#51](https://github.com/mshima/expect-node/issues/51))
+
+### Bug Fixes
+
+* snapshots migrated only by an update, options after a function refused ([#49](https://github.com/mshima/expect-node/issues/49)) ([1861c20](https://github.com/mshima/expect-node/commit/1861c20b2337c22dccae48b5805b4fcd7e430983))
+* the default timeouts of Vitest, Jest and Mocha by the compatibility ([#51](https://github.com/mshima/expect-node/issues/51)) ([2087a08](https://github.com/mshima/expect-node/commit/2087a080546cb283aa3d114fd83001b95b4c5a85))
+
 ## [0.6.1](https://github.com/mshima/expect-node/compare/expect-node-v0.6.0...expect-node-v0.6.1) (2026-12-12)
 
 
