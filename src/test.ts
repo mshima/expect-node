@@ -57,11 +57,16 @@ type Declaring = Declare & {
   todo: (name: string) => void;
 };
 
-/** The options and the function of a declaration, from its arguments after the name, and the format of its timeout. */
+/**
+ * The options and the function of a declaration, from its arguments after the name, and the format of its timeout. Its
+ * options after its function fail it, never ignored as by node:test: a timeout there would not apply.
+ */
 const argumentsOf = <F extends Fn | Case>(
+  of: 'test' | 'suite',
   optionsOrFn?: Options | F,
   fnOrTimeout?: F | number,
 ): [Options, F | undefined, Format | undefined] => {
+  if (typeof fnOrTimeout === 'object') throw new TypeError(`The options of a ${of} go before its function, not after it.`);
   if (typeof optionsOrFn === 'object') {
     return [optionsOrFn, fnOrTimeout as F | undefined, optionsOrFn.timeout === undefined ? undefined : 'options before'];
   }
@@ -152,14 +157,14 @@ const declaring = (of: 'test' | 'suite', declare: (name: string, options: Option
   const withOptions =
     (extra: Options): Declare =>
     (name, optionsOrFn, fnOrTimeout) => {
-      const [options, fn, timeoutFormat] = argumentsOf(optionsOrFn, fnOrTimeout);
+      const [options, fn, timeoutFormat] = argumentsOf(of, optionsOrFn, fnOrTimeout);
       if (timeoutFormat) checkTimeout(of, timeoutFormat);
       declareChecked(name, { ...options, ...extra }, fn);
     };
   const declared = withOptions({});
   // The timeout of the cases of a table in the format it is given, a case the `this` of mocha.
   const each: Each = table => (name, optionsOrFn, fnOrTimeout) => {
-    const [options, run, timeoutFormat] = argumentsOf<Case>(optionsOrFn, fnOrTimeout);
+    const [options, run, timeoutFormat] = argumentsOf<Case>(of, optionsOrFn, fnOrTimeout);
     if (timeoutFormat) checkTimeout(of, timeoutFormat);
     for (const row of table) {
       const args = Array.isArray(row) ? row : [row];

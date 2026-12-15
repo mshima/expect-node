@@ -69,7 +69,7 @@ describe('the expect-node bin', () => {
     // node:test: the timeout of a suite the one of the whole suite, its second test cancelled.
     const node = await runIn('compatibility', '--config', 'node.config.ts');
     expect(node.code).toBe(1);
-    expect(node.stdout).toMatch(/ℹ pass 2\nℹ fail 0\nℹ cancelled 1\n/);
+    expect(node.stdout).toMatch(/ℹ pass 3\nℹ fail 0\nℹ cancelled 1\n/);
     expect(node.stdout).toContain("'test timed out after 150ms'");
     // Vitest: the timeout of a suite the one of each of its tests, the one longer than it cancelled.
     const vitest = await runIn('compatibility', '--config', 'vitest.config.ts');
@@ -343,8 +343,14 @@ describe('the expect-node bin', () => {
         `import { defineConfig } from ${JSON.stringify(config)};\n\nexport default defineConfig({ snapshotNames: 'jest', snapshotMigration: 'all' });\n`,
       );
       await mkdir(join(folder, '__snapshots__'));
-      await writeFile(snapshots, '// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html\n\nexports[`s > t 1`] = `"a"`;\n');
-      await promisify(execFile)(process.execPath, [cli], { cwd: folder, env: { ...process.env, CI: '' } });
+      const vitest = '// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html\n\nexports[`s > t 1`] = `"a"`;\n';
+      await writeFile(snapshots, vitest);
+      const runCli = (...args: string[]) =>
+        promisify(execFile)(process.execPath, [cli, ...args], { cwd: folder, env: { ...process.env, CI: '' } });
+      // A run that updates no snapshot leaves the file as it is.
+      await runCli();
+      expect(await readFile(snapshots, 'utf8')).toBe(vitest);
+      await runCli('--update-snapshot');
       expect(await readFile(snapshots, 'utf8')).toBe(
         '// expect-node Snapshot v1, https://github.com/mshima/expect-node#snapshots\n\nexports[`s t 1`] = `"a"`;\n',
       );

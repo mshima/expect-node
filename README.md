@@ -149,12 +149,12 @@ of the test and its hint joined by `>` between spaces, or as by Jest and esmocha
 configuration, the titles joined by spaces and the hint after `:`. The files of Jest and of Vitest, and the snapshots of
 the other names, are read as they are; by `snapshotMigration` in the configuration, `changed` (the default) writes a
 file in the format of expect-node, its header `// expect-node Snapshot v1` and the names of the configuration, once it
-changes, keeping it as it is else; `all` writes every file so at once, by the next run that writes snapshots (not in
-CI); `keep` keeps the names of the snapshots and the header of their file, which Jest or Vitest still read, the new ones
-by the names of the configuration. The inline snapshots are written in the test file where the stack of the call tells,
-the argument of the matcher replaced by a template literal, or added: a template of several lines indented as it is, or
-not; a new one formatted as Prettier does it in Jest, its lines a level below the start of its call. Without a parser or
-Prettier: node strips the types of TypeScript keeping the positions of the source.
+changes, keeping it as it is else; `all` writes every file so at once, by a run with `--update-snapshot`, the other runs
+as `changed`; `keep` keeps the names of the snapshots and the header of their file, which Jest or Vitest still read, the
+new ones by the names of the configuration. The inline snapshots are written in the test file where the stack of the
+call tells, the argument of the matcher replaced by a template literal, or added: a template of several lines indented
+as it is, or not; a new one formatted as Prettier does it in Jest, its lines a level below the start of its call.
+Without a parser or Prettier: node strips the types of TypeScript keeping the positions of the source.
 
 ## The bin
 
@@ -236,7 +236,7 @@ run too, or whose dependencies would change them.
 
 `compatibility` in the configuration is the API the tests are written for, `node` (node:test) by default: the format of
 their timeouts, and with `mocha` the `this` of mocha. A timeout in the format of another compatibility fails, telling
-the one it is of, never ignored.
+the one it is of, never ignored; so do options after the function of a test or a suite, which node:test ignores.
 
 | `compatibility`  | A test                                    | A suite                                               | A hook                           |
 | ---------------- | ----------------------------------------- | ----------------------------------------------------- | -------------------------------- |

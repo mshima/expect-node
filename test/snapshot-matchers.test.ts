@@ -247,9 +247,12 @@ describe('the snapshot matchers', () => {
     expect(changed.file).toBe(
       `${HEADER}\n\nexports[\`s > t > hint 1\`] = \`"h"\`;\n\nexports[\`s > t > new 1\`] = \`"b"\`;\n\nexports[\`s > t 1\`] = \`"a"\`;\n`,
     );
-    // All: every file at once by a run that writes snapshots, never in CI.
+    // All: every file at once by an update of the snapshots, never by another run, which leaves the checkout as it is.
     expect((await run('none', both, 'all')).file).toBe(jest);
-    expect((await run('new', both, 'all')).file).toBe(`${HEADER}\n\n${vitestNames}`);
+    expect((await run('new', both, 'all')).file).toBe(jest);
+    expect((await run('all', both, 'all')).file).toBe(`${HEADER}\n\n${vitestNames}`);
+    // Not all: an update that changes nothing keeps the file.
+    expect((await run('all', both)).file).toBe(jest);
     // Keep: the names of the snapshots and the header of the file kept, the new ones by the names of Vitest.
     const kept = await run(
       'new',
