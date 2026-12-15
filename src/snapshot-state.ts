@@ -40,7 +40,7 @@ export type SnapshotNames = 'vitest' | 'jest';
 
 /**
  * The snapshots of a file of Jest or of Vitest, or of the other names: `changed` written in the format of expect-node
- * once their file changes; `all`, every file of them so by a run that writes snapshots; `keep`, their names and the
+ * once their file changes; `all`, every file of them so by an update of the snapshots; `keep`, their names and the
  * header of their file kept.
  */
 export type SnapshotMigration = 'changed' | 'all' | 'keep';
@@ -72,8 +72,8 @@ export class SnapshotState {
     const { data, dirty, foreignHeader } = readSnapshotFile(snapshotPath, this.update);
     this.data = data;
     this.header = this.migration === 'keep' ? foreignHeader : undefined;
-    // A file of Jest or of Vitest written in the format of expect-node at once, by `all`.
-    this.dirty = dirty || (foreignHeader !== undefined && this.migration === 'all' && this.update !== 'none');
+    // A file of Jest or of Vitest written in the format of expect-node at once, by `all`, by an update of the snapshots.
+    this.dirty = dirty || (foreignHeader !== undefined && this.migration === 'all' && this.update === 'all');
     this.unchecked = new Set(Object.keys(data));
   }
 
@@ -100,8 +100,8 @@ export class SnapshotState {
     this.data[key] = this.data[otherKey];
     delete this.data[otherKey];
     if (this.unchecked.delete(otherKey)) this.unchecked.add(key);
-    // Renamed at once, with `all`, by a run that writes snapshots.
-    if (this.migration === 'all' && this.update !== 'none') this.dirty = true;
+    // Renamed at once, with `all`, by an update of the snapshots.
+    if (this.migration === 'all' && this.update === 'all') this.dirty = true;
     return key;
   }
 

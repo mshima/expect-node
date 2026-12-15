@@ -63,7 +63,8 @@ export type Config = {
    *   for none, starting from `timeout`; `this.skip()` in a test, a suite, a `before` (the tests of its suite) or a
    *   `beforeEach` (its test). The `this` of mocha is deprecated, for a migration: each warns once.
    *
-   * A timeout in the format of another compatibility fails, never ignored.
+   * A timeout in the format of another compatibility fails, never ignored, like any options after the function of a test
+   * or a suite.
    */
   compatibility?: Compatibility;
   /** @deprecated `compatibility: 'mocha'`. */
@@ -86,7 +87,8 @@ export type Config = {
    *
    * - `changed` (the default): their file written in the format of expect-node, by these names and its header, once it
    *   changes; a file that does not change kept as it is.
-   * - `all`: every file of them written so at once, by the next run that writes snapshots (not in CI).
+   * - `all`: every file of them written so at once, by an update of the snapshots (`--update-snapshot`); else as
+   *   `changed`.
    * - `keep`: their names kept, and the header of their file, which Jest or Vitest still read; the new ones by these
    *   names.
    */
