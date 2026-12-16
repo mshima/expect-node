@@ -17,6 +17,7 @@ import { DEFAULT_DURATIONS, longestFirst, recordDurations } from './durations.ts
 import { ENV } from './env.ts';
 import { givenFiles, globFiles } from './files.ts';
 import { nameTestFiles, pool } from './pool.ts';
+import { relaunch } from './relaunch.ts';
 
 // A runner, never a test file: run by a test (its own tests), node:test would take it for one of its files.
 delete process.env.NODE_TEST_CONTEXT;
@@ -139,9 +140,20 @@ for (const [option, name, value, unsupported] of NEWER) {
 }
 /** A number of an option, or none. */
 const numberOf = (value: string | undefined) => (value === undefined ? undefined : Number(value));
+const measured = Boolean(values.coverage || values['experimental-test-coverage']);
+/** The source maps of node by its options, not by the configuration imported. */
+const { sourceMapsEnabled } = process;
 const CONFIG_FILES = ['expect-node.config.ts', 'expect-node.config.mts', 'expect-node.config.js', 'expect-node.config.mjs'];
 const configFile = values.config ? resolve(values.config) : CONFIG_FILES.map(file => resolve(file)).find(file => existsSync(file));
 const config: Config = configFile ? ((await import(pathToFileURL(configFile).href)) as { default: Config }).default : {};
+
+/**
+ * The source maps of the coverage: node:test applies them by `--enable-source-maps` of the process of the run, read as it
+ * starts. The test processes, which take the options of this one, do not get it: it changes the stacks of their errors.
+ */
+const sourceMaps = measured && config.coverage?.sourceMaps === true;
+if (sourceMaps && !sourceMapsEnabled) await relaunch('--enable-source-maps');
+const testSourceMaps = sourceMaps && process.execArgv.includes('--enable-source-maps') ? ['--no-enable-source-maps'] : [];
 
 await config.setup?.();
 
@@ -223,8 +235,8 @@ const stream = run({
   ...(values['test-only'] ? { only: true } : {}),
   ...(values['test-force-exit'] ? { forceExit: true } : {}),
   ...newerOptions,
-  execArgv: [...(config.import ?? []).flatMap(module => ['--import', resolve(module)]), ...setupImport],
-  ...(values.coverage || values['experimental-test-coverage']
+  execArgv: [...testSourceMaps, ...(config.import ?? []).flatMap(module => ['--import', resolve(module)]), ...setupImport],
+  ...(measured
     ? {
         coverage: true,
         ...(coverage.include ? { coverageIncludeGlobs: coverage.include } : {}),
@@ -236,11 +248,7 @@ stream.on('test:fail', () => {
   process.exitCode = 1;
 });
 // The coverage merged by file before the reporters read it, its minimums checked on it (see coverage.ts).
-mergeCoverageOf(
-  stream as unknown as Parameters<typeof mergeCoverageOf>[0],
-  coverage,
-  Boolean(values.coverage || values['experimental-test-coverage']),
-);
+mergeCoverageOf(stream as unknown as Parameters<typeof mergeCoverageOf>[0], coverage, measured);
 if (workersPool) stream.once('close', workersPool.close);
 if (writeDurations) recordDurations(stream, durations, workersPool !== undefined);
 nameTestFiles(stream, workersPool?.filesOf);

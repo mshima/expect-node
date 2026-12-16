@@ -282,6 +282,12 @@ A reporter is one of node:test (`spec`, `tap`, `dot`, `junit`, `lcov`) or the pa
 export, like an async generator of the events), to the terminal or, after a `:`, to a file: `--reporter dot --reporter
 lcov:coverage/lcov.info` prints dots and writes the coverage for a CI to publish.
 
+A module of a source map (compiled, or given by a loader, like a template) is measured on its own lines by default, like
+node:test without `--enable-source-maps`: told on the lines of another file, its coverage is wrong without an error. With
+`sourceMaps: true` in the `coverage` of the configuration it is told on its sources. node takes that option only as it
+starts, so the bin runs itself again with it (the configuration is imported twice, its `setup` run once), without the need
+of `NODE_OPTIONS` in a script. The test processes do not get it: it would change the stacks of their errors.
+
 What is not worth a test is ignored where it is, with node's comments: `/* node:coverage ignore next */`,
 `/* node:coverage disable */` and `/* node:coverage enable */`. A comment line inside a block that never runs counts as
 not covered: put the `disable` at the end of the last line that runs.

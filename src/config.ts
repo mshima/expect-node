@@ -101,7 +101,19 @@ export type Config = {
    */
   forbidOnly?: boolean;
   /** The coverage of a run with --coverage: the files it is measured on, and its minimum in percents. */
-  coverage?: { include?: string[]; exclude?: string[]; lines?: number; branches?: number; functions?: number };
+  coverage?: {
+    include?: string[];
+    exclude?: string[];
+    lines?: number;
+    branches?: number;
+    functions?: number;
+    /**
+     * The coverage of a module of a source map (compiled, or given by a loader) told on its sources; by default on the
+     * module, like node:test without `--enable-source-maps`. The bin runs itself again with that option, the
+     * configuration then imported twice, its `setup` run once; the test processes do not get it.
+     */
+    sourceMaps?: boolean;
+  };
 };
 
 /** The configuration of expect-node, typed. */

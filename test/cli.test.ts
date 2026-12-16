@@ -1,4 +1,5 @@
 import { execFile, spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -117,6 +118,38 @@ describe('the expect-node bin', () => {
       expect(branches.stdout).toMatch(/FN:7,load\nFNDA:\d+,load\nFNF:1\nFNH:1\n/);
       expect(branches.stdout).toMatch(/BRDA:11,\d+,0,1\nBRDA:12,\d+,0,0\n/);
       expect(branches.stdout).toContain('BRF:5\nBRH:4\n');
+    }
+  });
+
+  it('tells the coverage of a module of a source map on its source by the sourceMaps of the configuration', async () => {
+    // A branch of the template run by no test: its lines, with the test files in processes of their own or by workers.
+    for (const workers of ['0', '2']) {
+      const on = await runIn('source-maps', '--coverage', '--workers', workers);
+      expect(on.code).toBe(0);
+      expect(on.stdout).toMatch(/greeting\.tpl \| +80\.00 \| +75\.00 \| +100\.00 \| 7-8/);
+      // The bin run again once, with the option of node: the setup of the configuration once.
+      expect(on.stderr).toBe('setup\n');
+    }
+    // Off by default: the blocks of the module on the lines of the template, like node:test without its option.
+    expect((await runIn('source-maps', '--config', 'off.config.ts', '--coverage')).stdout).not.toContain('| 7-8');
+    // Minimums not met fail the run, its exit code the one of the bin run again.
+    expect((await runIn('source-maps', '--coverage', '--test-coverage-lines', '100')).code).toBe(1);
+  });
+
+  it('ends the bin run again for the source maps by the signals it gets, with their exit code', async () => {
+    for (const [signal, code] of [
+      ['SIGTERM', 143],
+      ['SIGINT', 130],
+    ] as const) {
+      const bin = spawn(process.execPath, [cli, '--config', 'endless.config.ts', '--coverage'], {
+        cwd: join(import.meta.dirname, 'fixtures/source-maps'),
+        stdio: ['ignore', 'ignore', 'pipe'],
+      });
+      const closed = once(bin, 'close');
+      // Running already: its setup told.
+      await once(bin.stderr, 'data');
+      bin.kill(signal);
+      expect(await closed).toEqual([code, null]);
     }
   });
 
