@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.1](https://github.com/mshima/expect-node/compare/expect-node-v0.7.0...expect-node-v0.7.1) (2026-12-16)
+
+
+### Features
+
+* the coverage told on the sources of the source maps, by coverage.sourceMaps ([#52](https://github.com/mshima/expect-node/issues/52)) ([54cb3c9](https://github.com/mshima/expect-node/commit/54cb3c96ac7a2a24efb74f0058c9c52cb1b99e9c))
+
 ## [0.7.0](https://github.com/mshima/expect-node/compare/expect-node-v0.6.1...expect-node-v0.7.0) (2026-12-15)
 
 
